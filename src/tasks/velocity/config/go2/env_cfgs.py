@@ -185,6 +185,15 @@ def unitree_go2_flat_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     assert abs(original_std - 0.5**0.5) < 1.0e-12
     angular_velocity_reward.params["std"] = 0.6
 
+    # Ablation E: strengthen longitudinal velocity tracking while
+    # preserving the reward function and error sensitivity. Apply this
+    # only during training so deterministic play/evaluation configuration
+    # remains unchanged.
+    linear_velocity_reward = cfg.rewards["track_linear_velocity"]
+    original_linear_weight = linear_velocity_reward.weight
+    assert abs(original_linear_weight - 1.0) < 1.0e-12
+    linear_velocity_reward.weight = 1.1
+
   if play:
     twist_cmd = cfg.commands["twist"]
     assert isinstance(twist_cmd, UniformVelocityCommandCfg)
