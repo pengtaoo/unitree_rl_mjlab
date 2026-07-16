@@ -177,6 +177,14 @@ def unitree_go2_flat_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
       )
     )
 
+    # Ablation D: use an intermediate angular-velocity tracking
+    # sensitivity between Ablation B and Ablation C. Keep the reward
+    # weight and function unchanged and apply this only during training.
+    angular_velocity_reward = cfg.rewards["track_angular_velocity"]
+    original_std = angular_velocity_reward.params["std"]
+    assert abs(original_std - 0.5**0.5) < 1.0e-12
+    angular_velocity_reward.params["std"] = 0.6
+
   if play:
     twist_cmd = cfg.commands["twist"]
     assert isinstance(twist_cmd, UniformVelocityCommandCfg)
