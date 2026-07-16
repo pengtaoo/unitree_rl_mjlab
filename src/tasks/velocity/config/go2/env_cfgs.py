@@ -14,6 +14,10 @@ from mjlab.sensor import ContactMatch, ContactSensorCfg, RayCastSensorCfg
 from mjlab.tasks.velocity import mdp
 from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
 
+from src.tasks.velocity.sign_balanced_velocity_command import (
+  SignBalancedVelocityCommandCfg,
+)
+
 from src.tasks.velocity.velocity_env_cfg import make_velocity_env_cfg
 
 TerrainType = Literal["rough", "obstacles"]
@@ -159,6 +163,19 @@ def unitree_go2_flat_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
 
   # Disable terrain curriculum (not present in play mode since rough clears all).
   cfg.curriculum.pop("terrain_levels", None)
+
+  if not play:
+    # Ablation B: preserve the Baseline velocity ranges but sample
+    # negative and positive longitudinal commands with equal
+    # probability. Only Go2 Flat training uses this command term.
+    twist_cmd = cfg.commands["twist"]
+    assert isinstance(twist_cmd, UniformVelocityCommandCfg)
+    cfg.commands["twist"] = (
+      SignBalancedVelocityCommandCfg.from_uniform(
+        twist_cmd,
+        negative_lin_vel_x_probability=0.5,
+      )
+    )
 
   if play:
     twist_cmd = cfg.commands["twist"]
