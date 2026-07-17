@@ -200,7 +200,7 @@ def unitree_go2_flat_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     # velocity tracking cost for Go2 Flat training only.
     cfg.rewards["track_lateral_velocity"] = RewardTermCfg(
       func=task_mdp.lateral_velocity_tracking_error,
-      weight=-0.05,
+      weight=-0.04,
       params={"command_name": "twist", "std": 0.10},
     )
 
