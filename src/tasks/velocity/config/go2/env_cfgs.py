@@ -201,7 +201,7 @@ def unitree_go2_flat_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     cfg.rewards["track_lateral_velocity"] = RewardTermCfg(
       func=task_mdp.lateral_velocity_tracking_error,
       weight=-0.05,
-      params={"command_name": "twist", "std": 0.10},
+      params={"command_name": "twist", "std": 0.15},
     )
 
   if play:
