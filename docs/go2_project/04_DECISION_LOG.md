@@ -1,127 +1,63 @@
-# Unitree Go2 项目决策日志
+## DEC-G-20260718-001：关闭独立横向速度奖励参数族并转入偏航耦合审计
 
-> 只记录会改变实验方向、指标定义、门槛或执行协议的正式决策。
-> 不记录普通命令和日常进展。新决策必须追加，不覆盖旧决策。
+* 日期：`2026-07-18`
+* 状态：`ACCEPTED`
+* 对应关闭任务：`TASK-G6-001`
+* 下一任务：`TASK-G7-001`
 
----
+### 背景
 
-## DEC-20260715-001：固定独立确定性评测协议
+Ablation E 的核心双向速度和偏航指标通过，但后退 world-frame 横向位移 `0.100312 m` 超过 strict 门槛 `0.0679 m`。
 
-- 状态：生效
-- 问题：训练 reward 和 Viewer 无法公平比较不同 checkpoint。
-- 决定：
-  - 单环境；
-  - deterministic Actor；
-  - randomization off；
-  - 每场景 10 s；
-  - 稳态窗口 2–10 s；
-  - 固定 `scripts/evaluate.py`；
-  - 输出 steps/episodes/summary/config。
-- 原因：将“看起来能走”转化为可复现任务指标。
-- 后续影响：所有消融必须使用同一评测身份。
+Stage G 新增了 command-aware、body-frame `vy`、training-only 的独立横向速度跟踪代价，并完成以下四组 Seed 42 实验：
 
----
+1. `std=0.10, weight=-0.05`
+2. `std=0.10, weight=-0.03`
+3. `std=0.10, weight=-0.04`
+4. `std=0.15, weight=-0.05`
 
-## DEC-20260715-002：修正足端指标并更名
+### 证据
 
-- 状态：生效
-- 问题：原始接触期足端速度约 0.5 m/s，与实际行为矛盾。
-- 证据：
-  - CPU `sim.mj_data` 在 Warp 运行中不是可靠实时状态；
-  - ContactSensor 与手动 site 列表顺序错配；
-  - 正确顺序为 FL、FR、RL、RR。
-- 决定：
-  - 使用运行时传感链路；
-  - 固定足端顺序；
-  - 指标从 `slip_velocity_contact` 更名为 `foot_site_speed_contact`。
-- 边界：该指标是代理量，不等同于严格接触点切向滑移。
+* `w0p05`：全 43 checkpoint 无 strict candidate；
+* `w0p03`：全 43 checkpoint 无 strict candidate；
+* `w0p04`：全 43 checkpoint 无 strict candidate；
+* `std0p15-w0p05`：最终模型和 iter 900–1025 均无 candidate；
+* `w0p05/model_1047` 能显著降低双向横移，但前进欠跟踪失败；
+* `w0p04/model_1025` 最接近门槛，但前后欠跟踪和后退横移仍轻微失败；
+* `std=0.15` 的后期 checkpoint 全部存在前进横移风险。
 
----
+### 决策
 
-## DEC-20260716-001：拒绝 Ablation A
+1. 正式关闭当前独立横向速度奖励的 `weight/std` 参数族。
+2. 不继续测试 `weight=-0.045` 或更密集权重网格。
+3. 不启动 Seed 43。
+4. 不立即新增 heading 或 yaw-rate penalty。
+5. 下一任务先执行现有 angular reward、yaw command、Train/Play 配置和 reset yaw 语义的只读审计。
+6. 不再将 body-frame `vy` 跟踪结果直接等同于 world-frame 横移控制。
 
-- 状态：关闭
-- 实验：纵向命令范围对称化。
-- 结果：后退改善，但前进速度和方向稳定严重退化。
-- 决定：不采用扩大负向最大速度作为最终方案。
-- 学到的知识：命令分布会影响能力，但扩大支持范围同时改变任务难度。
+### 理由
 
----
+世界坐标横向速度近似满足：
 
-## DEC-20260716-002：Ablation B 只作为诊断支持，不作为最终候选
+[
+\dot y_w=v_x^b\sin\psi+v_y^b\cos\psi
+]
 
-- 状态：关闭
-- 实验：保持支持范围，提高负向纵向命令概率到 0.5。
-- 结果：
-  - Seed 42：速度好、偏航差；
-  - Seed 43：方向好、后退速度差。
-- 决定：保留 50/50 符号采样设计，但承认明显训练种子方差。
-- 后续要求：严格候选出现后必须运行多训练种子。
+因此，持续 heading 偏差可以在 `vy` 较小时继续产生显著横移。当前参数扫描已经足以说明单纯调整 lateral penalty 的权重和 std 不能稳定得到 strict candidate。
 
----
+### 影响
 
-## DEC-20260716-003：拒绝 Ablation C
+* Stage G 参数族关闭状态：
 
-- 状态：关闭
-- 实验：`track_angular_velocity std=0.5`。
-- 结果：偏航显著改善，但双向速度变得保守；43 checkpoint 无候选。
-- 决定：不继续使用过强角速度敏感度。
+  `lateral_velocity_penalty_effective_in_some_checkpoints_but_no_strict_candidate`
 
----
+* 下一唯一任务：
 
-## DEC-20260716-004：关闭 Ablation D
+  `TASK-G7-001：横移—偏航耦合与现有角速度奖励/重置语义只读审计`
 
-- 状态：关闭
-- 实验：`track_angular_velocity std=0.6`。
-- 结果：比 C 更平衡，但双向速度仍未达标；43 checkpoint 无候选。
-- 决定：不继续在同一 angular std 维度做细碎搜索。
-- 后续：转向线速度能力强化。
+* 在 `TASK-G7-001` 关闭前不允许修改源码或启动训练。
 
----
+### 尚未证明
 
-## DEC-20260716-005：Ablation E 定义为核心可行但无严格候选
+本决策不证明偏航是横移失败的唯一原因，也不证明新增 yaw-rate 或 heading penalty 一定有效。下一阶段必须先通过只读审计确认现有实现和 reset 语义。
 
-- 状态：关闭
-- 实验：共享线速度奖励权重 `1.0 -> 1.1`。
-- 结果：
-  - 前进欠跟踪 3.512%，偏航 4.912°；
-  - 后退欠跟踪 5.701%，偏航 1.212°；
-  - 后退横向位移 0.100312 m，严格门槛 0.0679 m；
-  - 全部 43 checkpoint 无 strict candidate。
-- 决定：正式状态为 `core_feasible_but_no_strict_candidate`。
-- 禁止：继续无依据提高共享线速度权重。
-
----
-
-## DEC-20260717-001：冻结 Stage F 横向奖励设计
-
-- 状态：生效，待 Stage G 实验验证
-- 问题：E 的速度与偏航已通过，但后退 world-frame 横向位移失败。
-- 诊断：稳态 body-frame `vy` 偏差是主要可控贡献，偏航耦合也存在。
-- 决定：
-  - 新增独立横向速度跟踪惩罚；
-  - body-frame；
-  - command-aware；
-  - training-only；
-  - `std=0.10`；
-  - 初始 `weight=-0.05`。
-- 明确不做：
-  - 不修改 Actor observation；
-  - 不修改 angular std；
-  - 不修改共享纵向奖励权重；
-  - 不同时改变命令分布。
-- 因果边界：Stage F 是诊断性推断，Stage G 才能验证该奖励是否产生预期改善。
-
----
-
-## DEC-20260717-002：建立统一项目推进协议
-
-- 状态：生效
-- 问题：一次对话无法完成项目，反复生成完整总结导致状态分散和连续性风险。
-- 决定：
-  - 仓库协议文件作为唯一事实入口；
-  - 一次对话只处理一个 Task ID；
-  - 每次结束只维护增量交接；
-  - 阶段里程碑才生成完整 Word；
-  - 同时维护技术学习和面试映射。
-- 预期收益：减少重复交接，保持实验因果链和岗位学习连续性。

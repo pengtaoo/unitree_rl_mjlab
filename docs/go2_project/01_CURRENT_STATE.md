@@ -6,168 +6,203 @@
 
 ## 0. 元数据
 
-- 最后更新时间：`2026-07-17`
-- 状态版本：`STATE-002`
-- 仓库：`/home/pengtao/robotics/repos/unitree_rl_mjlab`
-- 任务：`Unitree-Go2-Flat`
-- 算法基点分支（待真实仓库核验）：`ablation/go2-linear-weight1p1`
-- 算法基点提交：`6ba35fe1757a83cc2e8e316f8530b15358f52253`
-- 协议文档分支：`project/go2-project-protocol`
-- 协议文档提交：`d92ff751ee46591d4e5b485aefd3a35aae700f8c`
-- 当前阶段：`Stage G0`
-- 当前唯一任务：`TASK-G0-001`
-- 当前状态：`READY_FOR_READ_ONLY_AUDIT`
+* 最后更新时间：`2026-07-18`
+* 状态版本：`STATE-003`
+* 仓库：`/home/pengtao/robotics/repos/unitree_rl_mjlab`
+* 任务：`Unitree-Go2-Flat`
+* 算法基点分支：`ablation/go2-linear-weight1p1`
+* 算法基点提交：`6ba35fe1757a83cc2e8e316f8530b15358f52253`
+* 独立横向奖励初始实现提交：`4319c39f1f06b302d9d92debbe4412afe41fffa3`
+* 当前实验分支：`ablation/go2-lateral-track-std0p15-w0p05`
+* 当前实验提交：`__STD0P15_COMMIT__`
+* 协议文档提交：`d92ff751ee46591d4e5b485aefd3a35aae700f8c`
+* 上一关闭任务：`TASK-G6-001`
+* 上一任务状态：`PASSED`
+* 当前阶段：`Stage G7`
+* 当前唯一任务：`TASK-G7-001`
+* 当前状态：`ACTIVE`
 
 ## 1. 当前正式结论
 
-Ablation E 保留 50/50 正负纵向命令采样和 `angular std=0.6`，只将训练期共享线速度奖励权重从 `1.0` 提高到 `1.1`。
+Stage G 已实现并验证独立横向速度跟踪代价：
 
-正式身份：
+* command-aware；
+* body-frame `vy`；
+* training-only；
+* 不修改 Actor/Critic observation；
+* 不修改网络维度、动作、PD、PPO 和命令分布；
+* 保持 Ablation E 的共享线速度奖励权重 `1.1` 和 angular std `0.6`。
 
-- Branch：`ablation/go2-linear-weight1p1`
-- Commit：`6ba35fe1757a83cc2e8e316f8530b15358f52253`
-- Training：512 envs、Seed 42、1048 iterations、save interval 25、from scratch
-- Archive：`/home/pengtao/robotics/experiments/go2_ablations/ablation_linear_weight1p1_env512_iter1048_seed42_20260716_204508`
+已完成四组严格单变量实验：
 
-最终模型关键结果：
+| 实验 | 配置                       | 最终 checkpoint 关键结果                                                      | checkpoint 扫描       | 结论                      |
+| -- | ------------------------ | ----------------------------------------------------------------------- | ------------------- | ----------------------- |
+| G1 | `std=0.10, weight=-0.05` | F欠跟踪 `15.447%`；F偏航 `4.598°`；B欠跟踪 `2.338%`；B偏航 `6.087°`；B横移 `0.018567 m` | 全 43 checkpoint     | 无 strict candidate      |
+| G2 | `std=0.10, weight=-0.03` | F欠跟踪 `8.432%`；F偏航 `4.945°`；B欠跟踪 `16.978%`；B偏航 `2.802°`；B横移 `0.578984 m` | 全 43 checkpoint     | 权重过弱，无 strict candidate |
+| G3 | `std=0.10, weight=-0.04` | F欠跟踪 `10.120%`；F偏航 `9.969°`；B欠跟踪 `7.738%`；B偏航 `6.459°`；B横移 `0.015231 m` | 全 43 checkpoint     | 无 strict candidate      |
+| G4 | `std=0.15, weight=-0.05` | F欠跟踪 `18.396%`；F偏航 `6.773°`；B欠跟踪 `5.126%`；B偏航 `9.821°`；B横移 `0.253100 m` | 最终模型及 iter 900–1025 | std 过软，后期无 candidate    |
 
-| 场景 | 稳态纵向速度 | 欠跟踪 | 累计偏航 | world-frame 横向/净位移 | 结论 |
-|---|---:|---:|---:|---:|---|
-| 站立 | -0.0000435 m/s | — | -1.255° | 净位移 0.002644 m | 通过 |
-| 前进 +0.3 | +0.289464 m/s | 3.512% | -4.912° | -0.184619 m | 核心与横向通过 |
-| 后退 -0.3 | -0.282898 m/s | 5.701% | -1.212° | +0.100312 m | 核心通过，strict 横向失败 |
+Stage G 奖励参数族的正式关闭状态：
 
-Ablation E 的 43 个 checkpoint 已完成双向扫描。`original/balanced` 候选包括 iter 1000 和 1047，但 `strict candidate` 为空。
+`lateral_velocity_penalty_effective_in_some_checkpoints_but_no_strict_candidate`
 
-正式关闭状态：
+当前不继续执行 `weight/std` 网格搜索，也不启动 Seed 43。
 
-`core_feasible_but_no_strict_candidate`
+## 2. 关键实验身份
 
-## 2. Stage F 已冻结结论
+### G1：`std=0.10, weight=-0.05`
 
-Stage F 只读诊断认为：后退 world-frame 横向位移主要由稳定的 body-frame 横向速度偏差贡献；持续偏航也会贡献横移，但不是当前唯一或主要可控因素。
+* Branch：`ablation/go2-lateral-track-w0p05`
+* Commit：`4319c39f1f06b302d9d92debbe4412afe41fffa3`
+* Training：512 envs、Seed 42、1048 iterations、save interval 25、from scratch
+* Archive：`/home/pengtao/robotics/experiments/go2_ablations/ablation_lateral_track_w0p05_env512_iter1048_seed42_20260718_021940`
+* Final model SHA-256：`97512789efa43baadc28c34dd23c5e5c9ac2928c1cb6b254a43c0e666a8d8a3e`
+* Final policy SHA-256：`0b7061b8a87e36f7ab6d92e11c7fb11ec112d89401b1645fc55a0fbf04da237a`
 
-下一轮冻结设计：
+### G2：`std=0.10, weight=-0.03`
 
-- 新增独立横向速度跟踪惩罚；
-- 使用 body-frame `vy`；
-- command-aware；
-- training-only；
-- 初始 `std=0.10`；
-- 初始 `weight=-0.05`；
-- 不继续修改共享纵向奖励权重；
-- 不继续修改 angular std；
-- 不修改 Actor observation；
-- 不改变网络维度和部署接口。
+* Branch：`ablation/go2-lateral-track-w0p03`
+* Commit：`__W0P03_COMMIT__`
+* Archive：`/home/pengtao/robotics/experiments/go2_ablations/ablation_lateral_track_w0p03_env512_iter1048_seed42_20260718_042848`
 
-注意：这是一项待验证实验假设，不是已证明的唯一因果解释。
+### G3：`std=0.10, weight=-0.04`
 
-## 3. 当前唯一任务
+* Branch：`ablation/go2-lateral-track-w0p04`
+* Commit：`__W0P04_COMMIT__`
+* Archive：`/home/pengtao/robotics/experiments/go2_ablations/ablation_lateral_track_w0p04_env512_iter1048_seed42_20260718_053429`
 
-### `TASK-G0-001：Stage G 实现计划与变更前只读审计`
+### G4：`std=0.15, weight=-0.05`
 
-目的：在任何源码修改前，确认奖励函数导出链、配置导入、唯一插入锚点、预期 diff、数学性质和测试计划。
+* Branch：`ablation/go2-lateral-track-std0p15-w0p05`
+* Commit：`__STD0P15_COMMIT__`
+* Archive：`/home/pengtao/robotics/experiments/go2_ablations/ablation_lateral_track_std0p15_w0p05_env512_iter1048_seed42_20260718_061802`
+
+固定评测器：
+
+* `scripts/evaluate.py`
+* SHA-256：`1c991ce5c301c268ba6ca878b4e927375194a6827267e35d9802ee14ea0ec81d`
+
+## 3. 已确认事实
+
+1. 独立横向奖励函数的数学、shape、CUDA device、对称、单调和有界检查通过。
+2. 四组正式训练均 `train_exit=0`，完成 `1047/1048`。
+3. 四组 smoke 均完成 `19/20`，无 fatal error。
+4. 所有执行的 Key-3 评测均无跌倒和非法接触。
+5. `w0p05`、`w0p03`、`w0p04` 的 43 个 checkpoint 均无 strict candidate。
+6. `std0p15-w0p05` 最终模型及 iter 900–1025 均无 candidate。
+7. `w0p05/model_1047` 显著降低双向横移，但前进速度欠跟踪超限。
+8. `w0p04/model_1025` 最接近 strict 门槛，但仍有三个轻微超限项。
+9. `std=0.15` 后期 checkpoint 全部存在前进横移风险。
+
+## 4. 分析推断
+
+世界坐标横向速度满足近似运动学关系：
+
+[
+\dot y_w=v_x^b\sin\psi+v_y^b\cos\psi
+]
+
+因此：
+
+* body-frame `vy` 偏差会贡献横移；
+* 持续 heading/yaw 偏差也会通过前进或后退速度积累横移；
+* 只惩罚 `vy` 不能稳定保证 world-frame 横移受控；
+* 当前结果支持转向检查偏航耦合，但尚不构成严格因果证明。
+
+## 5. 尚未验证内容
+
+* 现有 angular tracking reward 的函数、权重、std 和实际训练注册语义；
+* Play 和 Train 的 angular reward 是否完全一致；
+* reset 时初始 yaw 是否随机化；
+* 绝对 heading penalty 是否与随机 yaw 冲突；
+* command-aware yaw-rate penalty 是否是下一最佳单变量；
+* 多训练种子稳定性；
+* Sim2Sim 和真机性能。
+
+## 6. 当前唯一任务
+
+### `TASK-G7-001：横移—偏航耦合与现有角速度奖励/重置语义只读审计`
+
+目的：
+
+在新增任何奖励或启动训练前，确认：
+
+1. 当前 angular tracking reward 的函数实现、配置来源、权重和 std；
+2. Train/Play 的注册差异；
+3. yaw command、实际 body-frame yaw rate 和 heading 的调用链；
+4. reset 时根姿态和初始 yaw 的随机化范围；
+5. world-frame 横移中 `vy` 与 heading 耦合的可观测证据；
+6. 下一轮应选择 yaw-rate penalty、heading-relative penalty，还是不修改奖励。
 
 允许执行：
 
-1. 核验 Git 分支、commit、tracked diff 和 staged diff；
-2. 核验 Stage F 报告、决策文件和 SHA；
-3. 只读检查 `src/tasks/velocity/mdp/__init__.py`；
-4. 只读检查 `src/tasks/velocity/mdp/rewards.py`；
-5. 只读检查 `src/tasks/velocity/config/go2/env_cfgs.py`；
-6. 确认 `RewardTermCfg` 的正确导入来源；
-7. 确认新函数和新配置的唯一插入锚点；
-8. 生成 patch preview，但不写入源码；
-9. 设计纯数学、shape、device、对称、单调和有界测试；
-10. 生成 Stage G implementation plan 和只读审计日志。
+* Git 身份和 tracked/staged 状态检查；
+* 只读检查 `rewards.py`、`env_cfgs.py`、command 配置和 reset 配置；
+* 读取已经生成的 Key-3 `summary.json` 和必要 `steps.csv`；
+* 计算只读运动学代理；
+* 输出审计结论、下一单变量设计建议和证据路径。
 
-## 4. TASK-G0-001 通过条件
+## 7. TASK-G7-001 通过条件
 
 必须同时满足：
 
-- `source_modified=false`
-- `new_stage_g_branch_created=false`
-- `training_executed=false`
-- `tracked_source_diff_empty=true`
-- `staged_diff_empty=true`
-- 奖励函数导出路径已确认；
-- 两个计划修改文件已确认；
-- 插入锚点唯一；
-- patch preview 已审核；
-- 数学测试设计完整；
-- 审计报告和 SHA 已生成。
+* `source_modified=false`
+* `training_executed=false`
+* `tracked_source_diff_empty=true`
+* `staged_diff_empty=true`
+* angular reward 实现和运行时配置已确认；
+* Train/Play 差异已确认；
+* 初始 yaw/reset 语义已确认；
+* 不再将 body-frame `vy` 与 world-frame 横移视为等价指标；
+* 下一单变量设计已明确，或明确决定暂不新增奖励；
+* 审计日志和 SHA-256 已生成。
 
-## 5. 当前禁止事项
+## 8. 当前禁止事项
 
-在 TASK-G0-001 关闭前禁止：
+TASK-G7-001 关闭前禁止：
 
-- 创建 `ablation/go2-lateral-track-w0p05`；
-- 修改任何 tracked source；
-- 执行自动写回脚本；
-- 启动 smoke 或正式训练；
-- 从 smoke checkpoint resume；
-- 修改 Actor/Critic observation；
-- 修改 action scale、PD 参数、PPO 参数或命令分布；
-- 修改 `angular std` 或共享 `track_linear_velocity` 权重；
-- 执行 `git clean`；
-- 删除 `bench_logs/`、`evaluation/` 和临时探测脚本；
-- 执行 `git add .`。
+* 修改 `rewards.py`、`env_cfgs.py` 或 reset 配置；
+* 新建下一实验分支；
+* 启动 smoke 或正式训练；
+* 同时修改 lateral 和 angular 奖励；
+* 直接增加绝对 heading penalty；
+* 继续扫描 `weight=-0.045` 等中间权重；
+* 对 `std0p15-w0p05` 执行无依据的全 checkpoint 扫描；
+* 启动 Seed 43；
+* 删除训练、评测、归档或未跟踪资产；
+* 执行 `git clean`、`git reset --hard`、`git add .`。
 
-## 6. 关键固定身份
+## 9. 必须保留的资产
 
-- Ablation E model_1047 SHA-256：`1b30372f756b54ceb91e5554523c4c20a40b7ca76642f1e00c00aff18a6a366a`
-- 正式 `scripts/evaluate.py` SHA-256：`1c991ce5c301c268ba6ca878b4e927375194a6827267e35d9802ee14ea0ec81d`
-- Stage F 最终设计报告 SHA-256：`41f37ee6f27cea116c952b1c876d1becab846b886388bd7e1561fe0a015de081`
-- Stage F 冻结决策 SHA-256：`b7a9fe7d89882f015155ff35fe6456181a942118e2f7eb75a957875da9d9c1f2`
+归档：
 
-## 7. 必须保留的未跟踪资产
+* `/home/pengtao/robotics/experiments/go2_ablations/ablation_lateral_track_w0p05_env512_iter1048_seed42_20260718_021940`
+* `/home/pengtao/robotics/experiments/go2_ablations/ablation_lateral_track_w0p03_env512_iter1048_seed42_20260718_042848`
+* `/home/pengtao/robotics/experiments/go2_ablations/ablation_lateral_track_w0p04_env512_iter1048_seed42_20260718_053429`
+* `/home/pengtao/robotics/experiments/go2_ablations/ablation_lateral_track_std0p15_w0p05_env512_iter1048_seed42_20260718_061802`
 
-以下内容不得因为“工作区不干净”而删除：
+评测根目录：
 
-- `bench_logs/`
-- `evaluation/`
-- `go2_eval_api_probe.txt`
-- `go2_eval_core_probe.txt`
-- `scripts/evaluate_v01_smoke.py`
-- `scripts/evaluate_v02_before_sensor_order_fix.py`
-- `scripts/evaluate_v02_before_site_fix.py`
+* `evaluation/go2_lateral_track_w0p05/`
+* `evaluation/go2_lateral_track_w0p03/`
+* `evaluation/go2_lateral_track_w0p04/`
+* `evaluation/go2_lateral_track_std0p15_w0p05/`
+
+未跟踪但必须保留：
+
+* `bench_logs/`
+* `evaluation/`
+* `docs/go2_project/10_CROSS_CHAT_SOP.md`
+* `docs/go2_project/tools/sync_new_chat_context.sh`
+* `go2_eval_api_probe.txt`
+* `go2_eval_core_probe.txt`
+* `scripts/evaluate_v01_smoke.py`
+* `scripts/evaluate_v02_before_sensor_order_fix.py`
+* `scripts/evaluate_v02_before_site_fix.py`
 
 工作区验收只要求：
 
-- 已跟踪源码无未授权修改；
-- 暂存区为空；
-- 未跟踪实验资产已识别且保留。
+* tracked source 无未授权修改；
+* staged diff 为空；
+* 已识别的未跟踪实验资产保持原样。
 
-## 8. 开始下一次工作前的核验命令
-
-```bash
-cd /home/pengtao/robotics/repos/unitree_rl_mjlab
-
-echo '===== branch / commit ====='
-git branch --show-current
-git rev-parse HEAD
-
-echo '===== status ====='
-git status --short
-
-echo '===== staged diff ====='
-git diff --cached --name-status
-
-echo '===== tracked unstaged diff ====='
-git diff --name-status
-
-echo '===== evaluator SHA ====='
-sha256sum scripts/evaluate.py
-```
-
-执行后把完整输出保存到本轮审计日志。
-
-## 9. 本次任务关闭后如何更新本文件
-
-TASK-G0-001 通过后：
-
-- 当前阶段改为 `Stage G1`；
-- 当前唯一任务改为 `TASK-G1-001：创建实验分支并应用 reviewed patch`；
-- 写入 G0 审计报告路径和 SHA；
-- 不得直接跳到正式训练；
-- 更新 `handover/LATEST_HANDOVER.md`。
