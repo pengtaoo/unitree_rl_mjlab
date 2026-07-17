@@ -7,13 +7,13 @@
 ## 0. 元数据
 
 - 最后更新时间：`2026-07-17`
-- 状态版本：`STATE-001`
+- 状态版本：`STATE-002`
 - 仓库：`/home/pengtao/robotics/repos/unitree_rl_mjlab`
 - 任务：`Unitree-Go2-Flat`
 - 算法基点分支（待真实仓库核验）：`ablation/go2-linear-weight1p1`
 - 算法基点提交：`6ba35fe1757a83cc2e8e316f8530b15358f52253`
 - 协议文档分支：`project/go2-project-protocol`
-- 协议文档提交：`首次提交后填写`
+- 协议文档提交：`d92ff751ee46591d4e5b485aefd3a35aae700f8c`
 - 当前阶段：`Stage G0`
 - 当前唯一任务：`TASK-G0-001`
 - 当前状态：`READY_FOR_READ_ONLY_AUDIT`
