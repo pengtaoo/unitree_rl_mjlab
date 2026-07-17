@@ -40,6 +40,21 @@ def track_linear_velocity(
   return torch.exp(-lin_vel_error / std**2)
 
 
+def lateral_velocity_tracking_error(
+  env: ManagerBasedRlEnv,
+  std: float,
+  command_name: str,
+  asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
+) -> torch.Tensor:
+  """Return a bounded cost for body-frame lateral velocity tracking error."""
+  asset: Entity = env.scene[asset_cfg.name]
+  command = env.command_manager.get_command(command_name)
+  assert command is not None, f"Command '{command_name}' not found."
+  actual = asset.data.root_link_lin_vel_b
+  lateral_error = torch.square(command[:, 1] - actual[:, 1])
+  return 1.0 - torch.exp(-lateral_error / std**2)
+
+
 def track_angular_velocity(
   env: ManagerBasedRlEnv,
   std: float,

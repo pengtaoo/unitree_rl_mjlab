@@ -10,10 +10,12 @@ from mjlab.envs import mdp as envs_mdp
 from mjlab.envs.mdp.actions import JointPositionActionCfg
 from mjlab.managers import TerminationTermCfg
 from mjlab.managers.event_manager import EventTermCfg
+from mjlab.managers.reward_manager import RewardTermCfg
 from mjlab.sensor import ContactMatch, ContactSensorCfg, RayCastSensorCfg
 from mjlab.tasks.velocity import mdp
 from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
 
+import src.tasks.velocity.mdp as task_mdp
 from src.tasks.velocity.sign_balanced_velocity_command import (
   SignBalancedVelocityCommandCfg,
 )
@@ -193,6 +195,14 @@ def unitree_go2_flat_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     original_linear_weight = linear_velocity_reward.weight
     assert abs(original_linear_weight - 1.0) < 1.0e-12
     linear_velocity_reward.weight = 1.1
+
+    # Stage G: add an independent, command-aware body-frame lateral
+    # velocity tracking cost for Go2 Flat training only.
+    cfg.rewards["track_lateral_velocity"] = RewardTermCfg(
+      func=task_mdp.lateral_velocity_tracking_error,
+      weight=-0.05,
+      params={"command_name": "twist", "std": 0.10},
+    )
 
   if play:
     twist_cmd = cfg.commands["twist"]
